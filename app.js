@@ -39,7 +39,7 @@ let draft = null;                      // the card's unsaved choices
 let tokenClient = null;
 
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-const APP_VERSION = 9;  // shown under Setup; keep in step with VERSION in sw.js
+const APP_VERSION = 10;  // shown under Setup; keep in step with VERSION in sw.js
 if ("serviceWorker" in navigator) {
   // When an update takes over, reload once so the new version shows straight away.
   const hadController = !!navigator.serviceWorker.controller;
@@ -504,7 +504,9 @@ $("send").onclick = async () => {
   if (!n) { msg.textContent = "No ratings on this day yet."; return; }
   const file = new File([body], `${current}-ratings.txt`, { type: "text/plain" });
   try {
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    // A computer (mouse, no touch) saves the file: its share panel is confusing there (Floyd, Dec 4).
+    const computer = matchMedia("(pointer: fine)").matches && !navigator.maxTouchPoints;
+    if (!computer && navigator.canShare && navigator.canShare({ files: [file] })) {
       await navigator.share({ files: [file], title: `TerraTrack ratings: ${days[current].name}` });
       msg.textContent = `✓ ${n} rating${n === 1 ? "" : "s"} in the file. You can send it again after changes.`;
     } else {  // no share sheet here: save the file instead
@@ -513,7 +515,11 @@ $("send").onclick = async () => {
       a.download = file.name;
       a.click();
       URL.revokeObjectURL(a.href);
-      msg.textContent = `✓ Saved ${file.name} (${n} rating${n === 1 ? "" : "s"}). Send it from your Downloads.`;
+      msg.textContent = `✓ Saved ${file.name} (${n} rating${n === 1 ? "" : "s"}) to your Downloads. Email it to Floyd.`;
+      setTimeout(() => alert(`Saved to your Downloads folder:
+${file.name}
+
+Now email it to Floyd as an attachment.`), 300);
     }
   } catch (e) {
     if (e.name !== "AbortError") msg.textContent = `✕ Couldn't send it (${e.message}). Your ratings are safe on the phone.`;
