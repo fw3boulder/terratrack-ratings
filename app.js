@@ -4,6 +4,9 @@
 
 // One Class 3, knobbies always (D72). 3a, 3b and "3a/3b?" are older names, still on days rated before; all Class 3.
 const CLASSES = ["1", "2", "3", "4", "5"];
+// Who the road suits, by rider level (D124): ski-run symbols, so color plus symbol plus word.
+const SUITS = [["beginner", "●", "Beginner OK", "#2f9e44"], ["intermediate", "■", "Intermediate", "#1c7ed6"],
+               ["expert", "◆", "Experts only", "#212529"]];
 const COLORS = { "1": "var(--c1)", "2": "var(--c2)", "3": "var(--c3)", "3a": "var(--c3)", "3a/3b?": "var(--c3)",
                  "3b": "var(--c3)", "4": "var(--c4)", "5": "var(--c5)" };
 const WORDS = { "1": "paved", "2": "maintained gravel", "3": "rough dirt", "3a": "rough dirt", "3a/3b?": "rough dirt",
@@ -36,7 +39,7 @@ let draft = null;                      // the card's unsaved choices
 let tokenClient = null;
 
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-const APP_VERSION = 8;  // shown under Setup; keep in step with VERSION in sw.js
+const APP_VERSION = 9;  // shown under Setup; keep in step with VERSION in sw.js
 if ("serviceWorker" in navigator) {
   // When an update takes over, reload once so the new version shows straight away.
   const hadController = !!navigator.serviceWorker.controller;
@@ -81,7 +84,7 @@ function renderRate() {
   }
   const c = d.chunks[idx];
   const saved = r[c.id];
-  draft = draft && draft.id === c.id ? draft : { id: c.id, cls: saved?.cls_name || null, liked: saved?.liked || 0, note: saved?.note || "" };
+  draft = draft && draft.id === c.id ? draft : { id: c.id, cls: saved?.cls_name || null, liked: saved?.liked || 0, suits: saved?.suits || null, note: saved?.note || "" };
   el.innerHTML = `
     <div class="row"><p class="muted">${done} of ${d.chunks.length} rated · chunk ${idx + 1} · rate the ones you remember</p>
       <button type="button" class="chip" id="pick" style="flex:none">🗺 Pick on map</button></div>
@@ -99,6 +102,9 @@ function renderRate() {
         <button type="button" data-like="1" aria-pressed="${draft.liked === 1}">👍 Liked it</button>
         <button type="button" data-like="-1" aria-pressed="${draft.liked === -1}">👎 Didn't</button>
       </div>
+      <div class="suits" role="group" aria-label="Who it suits">
+        ${SUITS.map(([k, sym, word, col]) => `<button type="button" data-suits="${k}" aria-pressed="${draft.suits === k}"><span style="color:${col}">${sym}</span> ${word}</button>`).join("")}
+      </div>
       <div class="nav">
         <button type="button" id="back" ${idx === 0 ? "disabled" : ""} aria-label="Back">◀</button>
         <button type="button" id="skip" title="Rode it, don't remember">Skip</button>
@@ -110,6 +116,7 @@ function renderRate() {
     </div>`;
   el.querySelectorAll("[data-cls]").forEach((b) => b.onclick = () => { draft.cls = draft.cls === b.dataset.cls ? null : b.dataset.cls; renderRate(); });
   el.querySelectorAll("[data-like]").forEach((b) => b.onclick = () => { const v = +b.dataset.like; draft.liked = draft.liked === v ? 0 : v; renderRate(); });
+  el.querySelectorAll("[data-suits]").forEach((b) => b.onclick = () => { draft.suits = draft.suits === b.dataset.suits ? null : b.dataset.suits; renderRate(); });
   $("note").oninput = (e) => { draft.note = e.target.value; };
   $("back").onclick = () => { draft = null; fromPick = null; idx = Math.max(0, idx - 1); renderRate(); };
   const where = `${c.roads} (mile ${c.from_mi})`;
@@ -259,7 +266,7 @@ let undo = null, toastTimer = null;
 function store(c, fields) {
   const r = dayRatings();
   undo = { trip: current, id: c.id, before: r[c.id] || null, at: idx };
-  r[c.id] = Object.assign({ chunk_id: c.id, liked: draft.liked || 0, note: draft.note.trim(), rated_at: new Date().toISOString(),
+  r[c.id] = Object.assign({ chunk_id: c.id, liked: draft.liked || 0, suits: draft.suits || null, note: draft.note.trim(), rated_at: new Date().toISOString(),
                             coords: c.coords, guess: c.guess }, fields);
   save("ratings", ratings);
   if (!dirty.includes(current)) dirty.push(current);
